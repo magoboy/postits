@@ -1,11 +1,12 @@
 // Post-its — processo principal (Electron rodando via XWayland).
 // No GNOME/Wayland, apenas clientes X11 conseguem se posicionar e ficar por cima;
 // por isso forçamos ozone-platform=x11 (o lançador /usr/bin/postits também faz isso).
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, dialog, safeStorage } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const sync = require('./sync');
 
 app.commandLine.appendSwitch('ozone-platform', 'x11');
 app.commandLine.appendSwitch('lang', 'pt-BR');
@@ -91,6 +92,7 @@ function normalizar(d) {
     nome: String(g.nome ?? ''),
     cor: /^#[0-9a-f]{6}$/i.test(g.cor) ? g.cor : COR_GRUPO,
     recolhido: !!g.recolhido,
+    mod: Number.isFinite(g.mod) ? g.mod : undefined,
   }));
   const idsGrupos = new Set(d.grupos.map((g) => g.id));
   d.marcadores = (Array.isArray(d.marcadores) ? d.marcadores : MARCADORES_PADRAO.map((m) => ({ ...m })))
@@ -98,6 +100,7 @@ function normalizar(d) {
       id: String(m.id || uid('m')),
       nome: String(m.nome ?? '').slice(0, 30),
       cor: /^#[0-9a-f]{6}$/i.test(m.cor) ? m.cor : '#e03131',
+      mod: Number.isFinite(m.mod) ? m.mod : undefined,
     }));
   const idsMarc = new Set(d.marcadores.map((m) => m.id));
   d.fluxoPadrao = Array.isArray(d.fluxoPadrao) && d.fluxoPadrao.length ? d.fluxoPadrao.map(String) : [...FLUXO_PADRAO];
@@ -117,12 +120,23 @@ function normalizar(d) {
       marcadores: [...new Set((Array.isArray(p.marcadores) ? p.marcadores : []).map(String))].filter((id) => idsMarc.has(id)),
       fixado: p.fixado && Number.isFinite(p.fixado.x) && Number.isFinite(p.fixado.y)
         ? { x: Math.round(p.fixado.x), y: Math.round(p.fixado.y) } : null,
+      mod: Number.isFinite(p.mod) ? p.mod : undefined,
     };
   });
+  // campos da sincronização (ver SINCRONIZACAO.md)
+  d.apagados = d.apagados && typeof d.apagados === 'object' && !Array.isArray(d.apagados) ? d.apagados : {};
+  d.ordemMod = d.ordemMod && typeof d.ordemMod === 'object' && !Array.isArray(d.ordemMod) ? d.ordemMod : {};
+  if (!Number.isFinite(d.fluxoMod)) delete d.fluxoMod;
   return d;
 }
 
 let data = null;
+let foto = null; // como cada item estava no último salvamento (para saber o que mudou)
+function tirarFoto() {
+  let padrao = Date.now();
+  try { padrao = Math.floor(fs.statSync(FILE).mtimeMs); } catch (_) {}
+  foto = sync.carimbar(data, null, { padrao }).foto;
+}
 function carregar() {
   try {
     if (fs.existsSync(FILE)) return normalizar(JSON.parse(fs.readFileSync(FILE, 'utf8')));
@@ -145,6 +159,9 @@ function gravarAgora() {
 function gravar() { clearTimeout(saveTimer); saveTimer = setTimeout(gravarAgora, 250); }
 
 function mudou({ salvar = true } = {}) {
+  const c = sync.carimbar(data, foto);
+  foto = c.foto;
+  if (c.mudou) agendarSync(4000, true);
   if (salvar) gravar();
   sincronizarFixados();
   for (const w of [edge, editor, rapida, ...fixados.values()]) if (w && !w.isDestroyed()) w.webContents.send('dados', data);
@@ -565,6 +582,147 @@ async function definirAtalho(on) {
   atualizarMenu();
 }
 
+// ---------------------------------------------------------------- sincronização (Google Drive)
+// Regras em SINCRONIZACAO.md. O arquivo fica na pasta escondida do app no Drive (permissão drive.appdata).
+const SYNC_ESTADO = path.join(DIR, 'sincronizacao.json');    // hora, versão e conta (sem segredos)
+const CRED_FILE = path.join(DIR, 'google-credenciais.json'); // cliente OAuth "App para computador"
+const TOKEN_FILE = path.join(DIR, 'google-token.bin');       // autorização, cifrada pelo chaveiro do sistema
+const PASTA_TESTE = DEV && process.env.POSTITS_SYNC_PASTA ? process.env.POSTITS_SYNC_PASTA : '';
+let syncEst = { ultimo: null, versao: null, email: null, erro: null };
+let remoto = null, syncOcupado = false, syncDeNovo = false, syncSujo = true, syncTimer = null, syncIntervalo = null;
+
+function lerSyncEstado() {
+  try { syncEst = { ...syncEst, ...JSON.parse(fs.readFileSync(SYNC_ESTADO, 'utf8')) }; } catch (_) {}
+  syncEst.erro = null;
+}
+function gravarSyncEstado() {
+  try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(SYNC_ESTADO, JSON.stringify(syncEst, null, 2)); } catch (_) {}
+}
+function credencial() { try { return sync.lerCredencial(CRED_FILE); } catch (_) { return null; } }
+function guardarToken(refresh) {
+  const txt = JSON.stringify({ refresh_token: refresh });
+  const buf = safeStorage.isEncryptionAvailable()
+    ? Buffer.concat([Buffer.from('C1'), safeStorage.encryptString(txt)]) : Buffer.from(`T1${txt}`);
+  fs.mkdirSync(DIR, { recursive: true });
+  fs.writeFileSync(TOKEN_FILE, buf, { mode: 0o600 });
+}
+function lerToken() {
+  try {
+    const b = fs.readFileSync(TOKEN_FILE);
+    const txt = b.subarray(0, 2).toString() === 'C1' ? safeStorage.decryptString(b.subarray(2)) : b.subarray(2).toString();
+    return JSON.parse(txt).refresh_token || null;
+  } catch (_) { return null; }
+}
+
+function prepararRemoto() {
+  clearInterval(syncIntervalo); clearTimeout(syncTimer); remoto = null;
+  if (PASTA_TESTE) remoto = new sync.PastaLocal(PASTA_TESTE);
+  else {
+    const c = credencial(), r = lerToken();
+    if (c && r) remoto = new sync.GoogleDrive(c, { refresh_token: r }, null);
+  }
+  if (remoto) { syncIntervalo = setInterval(() => sincronizar(), 60000); agendarSync(1500); }
+  atualizarMenu();
+}
+function agendarSync(ms = 4000, sujo = false) {
+  if (sujo) syncSujo = true;
+  if (!remoto) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(sincronizar, ms);
+}
+
+async function sincronizar() {
+  if (!remoto) return;
+  if (syncOcupado) { syncDeNovo = true; return; }
+  syncOcupado = true; clearTimeout(syncTimer);
+  const sujo = syncSujo; syncSujo = false;
+  try {
+    const v = await remoto.versao();
+    let R = null;
+    if (v && v !== syncEst.versao) R = (await remoto.baixar()).conteudo;
+    if (R) {
+      const out = sync.juntar(data, R, { primeira: !syncEst.ultimo });
+      if (sync.canon(out) !== sync.canon(data)) {
+        data = normalizar(out);
+        foto = sync.carimbar(data, null).foto; // o que veio de fora não conta como mudança daqui
+        mudou();
+      }
+    }
+    const env = sync.paraDrive(data);
+    if (!v || (R ? sync.canon(env) !== sync.canon(R) : sujo)) syncEst.versao = await remoto.enviar(env);
+    else syncEst.versao = v;
+    syncEst.ultimo = Date.now(); syncEst.erro = null;
+  } catch (e) {
+    syncSujo = syncSujo || sujo;
+    syncEst.erro = e.message;
+    console.error('sincronização:', e.message);
+  } finally {
+    syncOcupado = false; gravarSyncEstado(); atualizarMenu();
+    if (syncDeNovo) { syncDeNovo = false; agendarSync(1000); }
+  }
+}
+
+async function escolherCredencial() {
+  const r = await dialog.showOpenDialog({
+    title: 'Arquivo de credenciais baixado do Google Cloud', properties: ['openFile'],
+    filters: [{ name: 'Credenciais (JSON)', extensions: ['json'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  try {
+    const c = sync.lerCredencial(r.filePaths[0]);
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(CRED_FILE, JSON.stringify({ installed: c }, null, 2), { mode: 0o600 });
+    atualizarMenu();
+    return c;
+  } catch (e) {
+    dialog.showErrorBox('Post-its', `Esse arquivo não parece ser a credencial do tipo "App para computador".\n\n${e.message}`);
+    return null;
+  }
+}
+let entrando = false;
+async function entrarNoGoogle() {
+  if (entrando) return;
+  const c = credencial() || await escolherCredencial();
+  if (!c) return;
+  entrando = true; atualizarMenu();
+  try {
+    const t = await sync.entrarGoogle(c, (url) => shell.openExternal(url));
+    guardarToken(t.refresh_token);
+    syncEst = { ultimo: null, versao: null, email: t.email, erro: null };
+    gravarSyncEstado();
+    syncSujo = true;
+    prepararRemoto();
+  } catch (e) {
+    dialog.showErrorBox('Post-its', `Não consegui entrar na conta Google.\n\n${e.message}`);
+  } finally { entrando = false; atualizarMenu(); }
+}
+async function sairDoGoogle() {
+  const r = lerToken();
+  try { fs.unlinkSync(TOKEN_FILE); } catch (_) {}
+  syncEst = { ultimo: null, versao: null, email: null, erro: null };
+  gravarSyncEstado();
+  prepararRemoto();
+  if (r) sync.sairGoogle(r);
+}
+function menuSync() {
+  if (!remoto) {
+    const c = credencial();
+    return [
+      { label: entrando ? 'Esperando o login no navegador…' : c ? 'Entrar com a conta Google…' : 'Configurar (escolher arquivo de credenciais)…', enabled: !entrando, click: () => entrarNoGoogle() },
+      ...(c ? [{ label: 'Trocar arquivo de credenciais…', click: () => escolherCredencial() }] : []),
+      { label: 'Como configurar…', click: () => shell.openExternal('https://github.com/magoboy/postits/blob/main/GOOGLE-DRIVE.md') },
+    ];
+  }
+  const quando = syncEst.ultimo ? new Date(syncEst.ultimo).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
+  return [
+    { label: PASTA_TESTE ? 'Pasta de teste' : `Conta: ${syncEst.email || 'Google'}`, enabled: false },
+    { label: syncEst.erro ? `Erro: ${syncEst.erro.slice(0, 70)}` : quando ? `Última sincronização: ${quando}` : 'Ainda não sincronizou', enabled: false },
+    { label: 'Sincronizar agora', enabled: !syncOcupado, click: () => sincronizar() },
+    ...(syncEst.erro && /entre de novo/.test(syncEst.erro) ? [{ label: 'Entrar de novo…', click: () => entrarNoGoogle() }] : []),
+    { type: 'separator' },
+    { label: 'Desligar e sair da conta Google', enabled: !PASTA_TESTE, click: () => sairDoGoogle() },
+  ];
+}
+
 // ---------------------------------------------------------------- bandeja
 let tray = null;
 function atualizarMenu() {
@@ -595,6 +753,7 @@ function atualizarMenu() {
     { label: 'Tela da borda', submenu: telas },
     { label: 'Iniciar com o computador', type: 'checkbox', checked: autostartAtivo(), click: (mi) => definirAutostart(mi.checked) },
     { label: `Atalho global para novo post-it${atalhoTecla ? ` (${teclaLegivel(atalhoTecla)})` : ''}`, type: 'checkbox', checked: !!atalhoTecla, enabled: !DEV, click: (mi) => definirAtalho(mi.checked) },
+    { label: `Sincronizar com Google Drive${remoto ? ' ✓' : ''}`, submenu: menuSync() },
     { label: 'Abrir pasta dos dados', click: () => shell.openPath(DIR) },
     { type: 'separator' },
     { label: 'Sair', click: () => app.quit() },
@@ -705,12 +864,15 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_e, argv) => (argv.includes('--novo') ? abrirRapida() : abrirEditor()));
   app.whenReady().then(() => {
     data = carregar();
+    tirarFoto();
+    lerSyncEstado();
     if (!fs.existsSync(FILE)) gravarAgora();
     // primeira execução: liga o início automático (pode ser desligado no menu)
     if (data.config.autostart === undefined) definirAutostart(true);
     else if (data.config.autostart && !autostartAtivo()) definirAutostart(true);
     criarBorda();
     criarBandeja();
+    prepararRemoto();
     sincronizarFixados();
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed'])
       screen.on(ev, () => { posicionarBorda(); atualizarMenu(); });
@@ -720,6 +882,9 @@ if (!app.requestSingleInstanceLock()) {
     if (process.argv.includes('--gerenciar')) abrirEditor();
     if (process.argv.includes('--novo')) abrirRapida();
     if (DEV && process.env.POSTITS_CAPTURA) capturar(process.env.POSTITS_CAPTURA);
+    if (DEV && process.env.POSTITS_SYNC_ROTEIRO) {
+      require('./test/roteiro-sync')(process.env.POSTITS_SYNC_ROTEIRO, { get data() { return data; }, mudou, sincronizar, sair: () => app.quit() });
+    }
   });
   app.on('window-all-closed', () => {}); // continua vivo na bandeja
   app.on('before-quit', () => { if (saveTimer) gravarAgora(); });

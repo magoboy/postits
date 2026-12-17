@@ -34,19 +34,21 @@ Cada processo vira uma abinha na borda do monitor. Passe o mouse e o post-it des
 
 ![Gerenciador de marcadores](docs/img/marcadores.png)
 
+**Sincronização com o celular.** Os post-its podem ficar iguais no computador e no app Android, pelo Google Drive. O arquivo fica na pasta escondida do app no seu Drive, e cada post-it é juntado separadamente, então mudanças feitas nos dois aparelhos não se perdem. Como configurar: [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md).
+
 ## Instalar
 
 Baixe o `.deb` na página de [Releases](../../releases) e instale:
 
 ```bash
-sudo apt install ./postits_1.3.0_amd64.deb
+sudo apt install ./postits_1.4.0_amd64.deb
 ```
 
 Depois procure **Post-its** no menu de aplicativos. O guia completo de uso está em [COMO-INSTALAR.md](COMO-INSTALAR.md).
 
 ## Dados
 
-Tudo fica num arquivo JSON local, em `~/.config/postits/dados.json`. Nada sai do computador.
+Tudo fica num arquivo JSON local, em `~/.config/postits/dados.json`. Nada sai do computador, a não ser que você ligue a sincronização com o Google Drive. As regras da sincronização estão em [SINCRONIZACAO.md](SINCRONIZACAO.md).
 
 ## Rodar a partir do código
 
@@ -55,6 +57,12 @@ Precisa de Node.js.
 ```bash
 npm install
 npm start
+```
+
+Testes da sincronização:
+
+```bash
+npm test
 ```
 
 Para gerar o instalador `.deb` em `dist/`:

@@ -12,7 +12,7 @@ mv "$ROOT/opt/postits/electron" "$ROOT/opt/postits/postits"
 rm -f "$ROOT/opt/postits/resources/default_app.asar"
 find "$ROOT/opt/postits/locales" -type f ! -name 'pt-BR.pak' ! -name 'en-US.pak' -delete
 APP="$ROOT/opt/postits/resources/app"; mkdir -p "$APP"
-cp -a main.js src assets "$APP/"
+cp -a main.js sync.js src assets "$APP/"
 node -e "const p=require('./package.json');delete p.devDependencies;delete p.scripts;require('fs').writeFileSync('$APP/package.json',JSON.stringify(p,null,2))"
 
 # lançador: força XWayland (único jeito de se posicionar e ficar por cima no GNOME/Wayland)

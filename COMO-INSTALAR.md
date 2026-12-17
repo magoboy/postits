@@ -4,7 +4,7 @@
 Baixe o `.deb` (na página de Releases do GitHub, ou gere com `bash build/build-deb.sh`), abra o Terminal na pasta dele e rode:
 
 ```bash
-sudo apt install ./postits_1.3.0_amd64.deb
+sudo apt install ./postits_1.4.0_amd64.deb
 ```
 
 (Ou dê dois cliques no arquivo `.deb` e use "Instalar" na Central de Programas.)
@@ -34,6 +34,10 @@ sudo apt install ./postits_1.3.0_amd64.deb
 - Vêm prontos: Urgente, Prazo, Aguardando, Importante e Revisar.
 - Aparecem como bandeirinhas adesivas saindo da beirada do post-it, nas fichas da pasta e, em miniatura, na aba ou na pasta da borda.
 - No editor, o campo **Marcadores** cola ou tira cada um. **Editar marcadores…** muda nome e cor, cria novos ou apaga (clique duas vezes no ✕).
+
+## Sincronizar com o celular (Google Drive)
+- Bandeja › **Sincronizar com Google Drive**. A configuração é feita uma vez só; o passo a passo está em [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md).
+- Depois de ligada, a sincronização é sozinha. O menu mostra a conta, a hora da última sincronização e **Sincronizar agora**.
 
 ## Grupos (pastas)
 - No editor, clique em **+ Grupo** (ou Ctrl+G). Dê um nome, escolha a cor da fita e marque os post-its que ficam guardados nele.
