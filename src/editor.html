@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>Post-its</title>
+<link rel="stylesheet" href="card.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div class="janela">
+  <header class="barra">
+    <div class="marca-app"><span class="logo"></span><span class="nome-app">Post-its</span><span class="desc-app">acompanhamento de processos</span></div>
+    <div class="ctrl-janela">
+      <button data-j="minimizar" title="Minimizar"><svg viewBox="0 0 12 12"><path d="M2.5 6h7" /></svg></button>
+      <button data-j="maximizar" title="Maximizar"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2" /></svg></button>
+      <button data-j="fechar" class="fechar" title="Fechar"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
+    </div>
+  </header>
+
+  <div class="corpo">
+    <aside class="lateral">
+      <div class="lateral-cab"><h2>Seus post-its</h2><span id="contagem" class="contagem"></span></div>
+      <ul id="lista" class="lista"></ul>
+      <div class="botoes-novo">
+        <button id="btn-novo" class="btn-novo" title="Novo post-it (Ctrl+N)"><span>+</span> Post-it</button>
+        <button id="btn-novo-grupo" class="btn-novo" title="Novo grupo (Ctrl+G)"><span>+</span> Grupo</button>
+      </div>
+    </aside>
+
+    <main id="form" class="form"></main>
+
+    <section class="previa">
+      <h3 id="previa-tit">Como fica na borda</h3>
+      <div id="previa-card" class="previa-card"></div>
+      <p class="dica" id="previa-dica">Passe o mouse na aba da borda direita para ver o post-it. Clique numa bolinha para marcar a etapa atual.</p>
+    </section>
+  </div>
+</div>
+
+<div id="modal-marc" class="modal" hidden>
+  <div class="modal-caixa caixa-marc">
+    <h3>Marcadores</h3>
+    <p>As bandeirinhas que você cola nos post-its. Mude o nome ou a cor; a mudança vale para todos os post-its.</p>
+    <ul id="marc-lista" class="marc-lista"></ul>
+    <div class="modal-btns"><button id="marc-novo" class="btn leve">+ Novo marcador</button><span style="flex:1"></span><button id="marc-ok" class="btn">Pronto</button></div>
+  </div>
+</div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-caixa">
+    <h3 id="modal-tit"></h3>
+    <p id="modal-txt"></p>
+    <div class="modal-btns"><button id="modal-nao" class="btn">Cancelar</button><button id="modal-sim" class="btn perigo">Apagar</button></div>
+  </div>
+</div>
+
+<script src="card.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

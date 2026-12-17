@@ -1,0 +1,54 @@
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+#nota { padding: 28px; width: max-content; }
+.bands { pointer-events: none; }
+
+/* arrasta pelo papel; botões e bolinhas continuam clicáveis */
+.papel { -webkit-app-region: drag; cursor: grab; }
+.btn-acao, .et[data-etapa] { -webkit-app-region: no-drag; }
+
+.acoes { display: flex; gap: 3px; }
+.btn-acao {
+  width: 26px; height: 26px; padding: 4px; border: 0; border-radius: 7px; cursor: pointer;
+  background: rgba(43, 36, 20, .07); color: var(--tinta2); opacity: .55; transition: opacity .2s, background .2s, color .2s, transform .2s;
+}
+.btn-acao svg { width: 100%; height: 100%; display: block; }
+#nota:hover .btn-acao { opacity: 1; }
+.btn-acao:hover { background: rgba(43, 36, 20, .14); color: var(--tinta); }
+.btn-fixar.ativo { --alf: var(--laranja); color: var(--laranja); opacity: 1; }
+.btn-fixar.ativo:hover { transform: rotate(-18deg) translateY(-1px); }
+
+.et[data-etapa] { cursor: pointer; }
+.et[data-etapa]:not(.atual):hover .ponto { transform: scale(1.35); }
+.et[data-etapa]:not(.atual):hover .rot { color: var(--laranja); }
+.ponto { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.mudou .et.atual .ponto { animation: estala .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes estala { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
+
+/* chegou fixado: "colado" na tela com um leve tapinha */
+.entrando .nota { animation: cola .55s cubic-bezier(.2, 1.3, .4, 1); }
+.entrando .fita { animation: fita-cola .5s .05s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+@keyframes cola {
+  0% { transform: scale(1.035) translateY(-3px); }
+  45% { transform: scale(.992) translateY(1px); }
+  100% { transform: none; }
+}
+@keyframes fita-cola {
+  0% { transform: translateX(-50%) rotate(-9deg) translateY(-8px) scale(1.15); opacity: .2; }
+  100% { transform: translateX(-50%) rotate(-2.6deg); opacity: 1; }
+}
+/* restaurado ao ligar o computador */
+.restaurando .nota { animation: aparece .6s ease-out; }
+@keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
+
+/* sendo devolvido à borda */
+.saindo .nota { animation: sai .3s cubic-bezier(.55, 0, .8, .2) forwards; }
+@keyframes sai { to { transform: translateX(60px) rotate(6deg); opacity: 0; } }
+
+/* alguém clicou na aba dele na borda: "estou aqui!" */
+.chamando .nota { animation: chama .7s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes chama {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-3deg) scale(1.03); }
+  45% { transform: rotate(2.5deg) scale(1.03); }
+  70% { transform: rotate(-1deg); }
+}

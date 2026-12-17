@@ -1,0 +1,10 @@
+{
+  "name": "postits",
+  "productName": "Post-its",
+  "version": "1.3.0",
+  "description": "Post-its de acompanhamento de processos na borda da tela",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": { "start": "electron . --ozone-platform=x11" },
+  "devDependencies": { "electron": "44.10.2" }
+}

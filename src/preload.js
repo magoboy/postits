@@ -1,0 +1,38 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const ouvir = (canal) => (cb) => ipcRenderer.on(canal, (_e, v) => cb(v));
+
+contextBridge.exposeInMainWorld('postits', {
+  obterDados: () => ipcRenderer.invoke('obter-dados'),
+  aoReceberDados: ouvir('dados'),
+  aoLayout: ouvir('layout'),
+  aoMostrarTodos: ouvir('mostrar-todos'),
+  aoSelecionar: ouvir('selecionar'),
+  definirForma: (rects) => ipcRenderer.send('forma', rects),
+  abrirEditor: (id) => ipcRenderer.send('abrir-editor', id),
+  salvarPostit: (p) => ipcRenderer.send('salvar-postit', p),
+  marcarAtual: (id, etapa) => ipcRenderer.send('marcar-atual', { id, etapa }),
+  novoPostit: (grupo) => ipcRenderer.invoke('novo-postit', grupo),
+  criarGrupo: (o) => ipcRenderer.invoke('grupo-criar', o),
+  salvarGrupo: (g) => ipcRenderer.send('grupo-salvar', g),
+  apagarGrupo: (id) => ipcRenderer.send('grupo-apagar', id),
+  moverGrupo: (id, dir) => ipcRenderer.send('grupo-mover', { id, dir }),
+  recolherGrupo: (id, recolhido) => ipcRenderer.send('grupo-recolher', { id, recolhido }),
+  definirGrupo: (id, grupo) => ipcRenderer.send('postit-grupo', { id, grupo }),
+  aoMostrarGrupo: ouvir('mostrar-grupo'),
+  salvarMarcadores: (lista) => ipcRenderer.send('marcadores-salvar', lista),
+  criarRapido: (o) => ipcRenderer.invoke('rapida-criar', o),
+  esconderRapida: () => ipcRenderer.send('rapida-esconder'),
+  aoAbrirRapida: ouvir('rapida-abrir'),
+  apagarPostit: (id) => ipcRenderer.send('apagar-postit', id),
+  moverPostit: (id, dir) => ipcRenderer.send('mover-postit', { id, dir }),
+  salvarFluxo: (nomes) => ipcRenderer.send('salvar-fluxo', nomes),
+  janela: (acao) => ipcRenderer.send('janela', acao),
+  fixar: (id, pos) => ipcRenderer.send('fixar', { id, pos }),
+  desafixar: (id) => ipcRenderer.send('desafixar', id),
+  chamarFixado: (id) => ipcRenderer.send('chamar-fixado', id),
+  tamanhoFixado: (h) => ipcRenderer.send('tamanho-fixado', h),
+  aoFixadoPronto: ouvir('fixado-pronto'),
+  aoSair: ouvir('sair'),
+  aoChamar: ouvir('chamar'),
+});

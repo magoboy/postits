@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>Novo post-it</title>
+<link rel="stylesheet" href="card.css">
+<link rel="stylesheet" href="rapida.css">
+</head>
+<body>
+<div class="palco">
+  <div class="folha" id="folha">
+    <div class="nota" id="nota">
+      <div class="sombra-curva"></div>
+      <div class="papel">
+        <div class="fita"></div>
+        <div class="cab">
+          <input id="r-titulo" class="r-tit" placeholder="Nº do processo" spellcheck="false" autocomplete="off">
+          <time class="data" id="r-data"></time>
+        </div>
+        <input id="r-sub" class="r-sub" placeholder="Instrumento" autocomplete="off">
+        <div class="tracejado"></div>
+        <div class="r-etapas" id="r-etapas"></div>
+        <div class="tracejado"></div>
+        <p class="tram"><span id="r-seta"></span><input id="r-tram" class="r-tram" placeholder="O que está acontecendo agora?" autocomplete="off"></p>
+      </div>
+      <div class="r-bands" id="r-bands"></div>
+    </div>
+  </div>
+  <div class="doca" id="doca">
+    <div class="cores" id="r-cores"></div>
+    <span class="sep"></span>
+    <label class="grupo" title="Guardar na pasta de um grupo"><span class="grupo-fita" id="r-gfita"></span><select id="r-grupo"></select></label>
+  </div>
+  <div class="dicas"><kbd>Enter</kbd> cria · <kbd>Tab</kbd> próximo campo · <kbd>Alt</kbd>+<kbd>1</kbd>… marcadores · <kbd>Esc</kbd> cancela</div>
+</div>
+<script src="card.js"></script>
+<script src="rapida.js"></script>
+</body>
+</html>
