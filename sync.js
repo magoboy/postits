@@ -104,8 +104,8 @@ function juntar(local, remoto, { primeira = false } = {}) {
     out.ordemMod[l] = Math.max(oL, oR);
   }
   const fL = num(L.fluxoMod), fR = num(R.fluxoMod);
-  if (Array.isArray(R.fluxoPadrao) && R.fluxoPadrao.length
-    && (fR > fL || (fR === fL && canon(R.fluxoPadrao) > canon(L.fluxoPadrao)))) out.fluxoPadrao = R.fluxoPadrao;
+  // empate: vale o do Drive (como na ordem)
+  if (Array.isArray(R.fluxoPadrao) && R.fluxoPadrao.length && fR >= fL) out.fluxoPadrao = R.fluxoPadrao;
   out.fluxoMod = Math.max(fL, fR);
   out.apagados = apag;
   // arrumação (não mexe em mod)

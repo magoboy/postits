@@ -117,3 +117,15 @@ test('ordem das chaves não conta como mudança', () => {
   d.postits[0] = Object.fromEntries(Object.entries(d.postits[0]).reverse());
   assert.equal(carimbar(d, foto, { agora: 2000 }).mudou, false);
 });
+
+test('empate de fluxoMod: vale o do Drive', () => {
+  const pc = base(), drive = base();
+  pc.fluxoPadrao = ['Do PC']; drive.fluxoPadrao = ['Do Drive'];
+  assert.deepEqual(juntar(pc, drive).fluxoPadrao, ['Do Drive']);
+  assert.deepEqual(juntar(drive, pc).fluxoPadrao, ['Do PC']);
+});
+
+test('texto canônico: chaves ordenadas, null mantido, escapes do JSON.stringify', () => {
+  assert.equal(canon({ b: 1, a: null, c: ['x/é', 'q"\n'], d: { z: 2.0, y: true } }),
+    '{"a":null,"b":1,"c":["x/é","q\\"\\n"],"d":{"y":true,"z":2}}');
+});

@@ -1,7 +1,7 @@
 {
   "name": "postits",
   "productName": "Post-its",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Post-its de acompanhamento de processos na borda da tela",
   "main": "main.js",
   "license": "MIT",

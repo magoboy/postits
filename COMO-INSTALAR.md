@@ -4,7 +4,7 @@
 Baixe o `.deb` (na página de Releases do GitHub, ou gere com `bash build/build-deb.sh`), abra o Terminal na pasta dele e rode:
 
 ```bash
-sudo apt install ./postits_1.4.0_amd64.deb
+sudo apt install ./postits_1.4.1_amd64.deb
 ```
 
 (Ou dê dois cliques no arquivo `.deb` e use "Instalar" na Central de Programas.)

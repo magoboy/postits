@@ -41,7 +41,7 @@ Cada processo vira uma abinha na borda do monitor. Passe o mouse e o post-it des
 Baixe o `.deb` na página de [Releases](../../releases) e instale:
 
 ```bash
-sudo apt install ./postits_1.4.0_amd64.deb
+sudo apt install ./postits_1.4.1_amd64.deb
 ```
 
 Depois procure **Post-its** no menu de aplicativos. O guia completo de uso está em [COMO-INSTALAR.md](COMO-INSTALAR.md).

@@ -67,9 +67,10 @@ function novoGrupo(o = {}) {
 function seed() {
   const d = '2026-12-15';
   const fb = 'Corrigido, falta enviar para assinatura';
-  return {
+  const r = {
     versao: 1,
     fluxoPadrao: [...FLUXO_PADRAO],
+    fluxoMod: 1,
     config: {},
     grupos: [],
     marcadores: MARCADORES_PADRAO.map((m) => ({ ...m })),
@@ -81,6 +82,9 @@ function seed() {
       novoPostit({ titulo: '27.604/2025', subtitulo: '2º Termo Aditivo ao Contrato 044/2025', etapas: FLUXO_PADRAO, atualNome: 'Protocolo', tramite: 'Aguardando análise jurídica', data: d }),
     ],
   };
+  // exemplos de instalação nova: mod = 1, para nunca passarem por cima de dados de outro aparelho
+  for (const l of ['postits', 'marcadores']) for (const it of r[l]) it.mod = 1;
+  return r;
 }
 
 function normalizar(d) {

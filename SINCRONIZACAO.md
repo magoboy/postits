@@ -74,7 +74,7 @@ Faça o mesmo para `postits`, `grupos` e `marcadores`:
 
 1. `apagados` = união dos dois mapas, ficando com o **maior** tempo de cada id.
 2. Para cada id que aparece em qualquer lado, fique com a versão de **maior `mod`**.
-   - Em empate de `mod`, fique com a de maior texto JSON (comparação simples de texto, sem `mod`/`fixado`), para os dois lados escolherem igual.
+   - Em empate de `mod`, fique com a de maior **texto canônico** (ver abaixo), sem as chaves `mod` e `fixado`. A maior string vence.
 3. Descarte o item se `apagados[id] >= item.mod`. Se o item for mais novo que o apagamento, ele volta, e o id sai de `apagados`.
 4. Post-its: o `fixado` vem sempre do aparelho local (ou `null` se o post-it veio de fora).
 5. Ordem:
@@ -85,19 +85,47 @@ Faça o mesmo para `postits`, `grupos` e `marcadores`:
 
 Depois:
 
-- `fluxoPadrao` = o do lado com maior `fluxoMod`.
+- `fluxoPadrao` = o do lado com maior `fluxoMod`. Em empate, o do Drive.
 - Arrumação final, igual nos dois lados:
   - post-it com `grupo` que não existe mais → `null`;
   - `marcadores` de um post-it só com ids que existem.
   - Essa arrumação **não** muda `mod`.
 
+### Texto canônico
+
+É o que os dois lados comparam nos empates, então precisa sair idêntico nos dois:
+
+- JSON sem espaços;
+- chaves dos objetos em ordem, em todos os níveis, por comparação simples de string (unidades UTF-16, como o `sort()` padrão do JavaScript);
+- `null` é escrito como `null`; nenhuma chave é omitida, a não ser `mod` e `fixado` do item;
+- escapes iguais aos de `JSON.stringify`:
+  - só `"`, `\`, `\b`, `\f`, `\n`, `\r` e `\t` têm escape curto;
+  - controles e surrogates soltos viram `\u00xx`;
+  - `/` e acentos ficam como estão;
+- números inteiros sem `.0`.
+
+Em JavaScript: `JSON.stringify` aplicado depois de ordenar as chaves recursivamente.
+
 ### Primeira ligação de um aparelho
 
 Na primeira sincronização de um aparelho (ele nunca sincronizou antes), um post-it local cujo `id` não existe no Drive, mas cujo `titulo` (número do processo, sem espaços nas pontas) é igual ao de um post-it do Drive, **adota o id do Drive** antes de juntar. Isso evita duplicar processos que foram importados à mão antes da sincronização existir.
 
+A adoção vale só para post-its:
+- Os marcadores padrão têm ids fixos (`m-urgente`…), então não duplicam.
+- Grupos criados à mão nos dois aparelhos, com o mesmo nome, ficam como dois grupos.
+
+### Instalação nova
+
+Os post-its e marcadores de exemplo de uma instalação nova nascem com `mod = 1`, e o `fluxoPadrao` com `fluxoMod = 1`. Assim eles nunca passam por cima de dados de outro aparelho.
+
+### Campos desconhecidos
+
+- Na raiz: ficam os do arquivo local; os do Drive não entram no local.
+- Dentro de um item: vão junto com a versão escolhida.
+
 ## Quando sincronizar
 
-1. Baixe só se a `version` do Drive mudou desde a última vez.
+1. Baixe só se a `version` do Drive mudou desde a última vez. Para saber a `version`, pode tanto pedir o arquivo pelo id quanto refazer a busca pelo nome (que também pega arquivos duplicados).
 2. Junte com o local.
 3. Se o resultado for diferente do local, salve localmente e atualize a tela (e os widgets).
 4. Se o resultado for diferente do que está no Drive, regrave o Drive e anote a nova `version`.
@@ -108,6 +136,10 @@ Gatilhos:
 - **Celular:** ao abrir o app; depois de salvar; e de tempos em tempos em segundo plano (WorkManager, 15 min).
 
 Sem internet, nada se perde: a próxima sincronização junta tudo.
+
+A regravação do Drive não é condicional (sem `If-Match`). Se dois aparelhos regravarem quase juntos, o que perdeu ainda tem as mudanças no arquivo local. Na sincronização seguinte ele vê a `version` nova, junta e manda de novo.
+
+Apagar um grupo no próprio aparelho deixa os post-its dele sem grupo. Esses post-its mudam de texto, então ganham `mod = agora` pela regra da foto. A arrumação da junção, ao contrário, nunca mexe em `mod`.
 
 ## Casos de teste
 
